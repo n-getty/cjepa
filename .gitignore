@@ -7,6 +7,10 @@ runs/
 .runtime_configs/
 .variant_configs/
 
+# Note: experiments/aurora_smoke/baselines/*.txt are committed via `git add -f`
+# (the **.txt rule further down overrides any negation pattern here). If you
+# add new baselines, force-add them: `git add -f path/to/baseline.txt`.
+
 # cjepa
 eval_results/**
 *key.*

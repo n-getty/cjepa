@@ -280,6 +280,22 @@ def run_training(args):
     from omegaconf import OmegaConf
     import torch
 
+    # Register the `eval` and `eval_dummy` resolvers that Hydra would normally
+    # set up for us. We bypass Hydra (load the rewritten yaml via OmegaConf
+    # directly), so any `${eval:'expr'}` interpolation in the config fails
+    # with "Unsupported interpolation type eval" when something calls
+    # OmegaConf.to_container(cfg, resolve=True) — e.g. setup_wandb in the
+    # trainer. Idempotent: skip if already registered (matters when the
+    # launcher is imported twice in the same process).
+    if not OmegaConf.has_resolver("eval"):
+        OmegaConf.register_new_resolver("eval", lambda expr: eval(expr))
+    if not OmegaConf.has_resolver("eval_dummy"):
+        # videosaur's optimizer.lr uses ${eval_dummy: 'a/32*b', X, Y}.
+        # Mirror the substitution behavior: replace 'a' and 'b' positionally.
+        def _eval_dummy(expr, a, b):
+            return eval(expr, {"a": a, "b": b})
+        OmegaConf.register_new_resolver("eval_dummy", _eval_dummy)
+
     # IPEX provides XPU primitives + the oneccl_bindings_for_pytorch import
     # side effect required when _select_backend() falls back to ccl.
     try:

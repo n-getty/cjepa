@@ -1,0 +1,60 @@
+10:57:08.752 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 1: Train Loss: 0.1965, Future: 0.1008, Masked: 0.0958
+10:57:09.895 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 1: Val Loss: 0.0477
+10:57:18.664 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 2: Train Loss: 0.0682, Future: 0.0413, Masked: 0.0269
+10:57:19.566 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 2: Val Loss: 0.0390
+10:57:28.245 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 3: Train Loss: 0.0568, Future: 0.0361, Masked: 0.0207
+10:57:29.239 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 3: Val Loss: 0.0363
+10:57:37.867 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 4: Train Loss: 0.0524, Future: 0.0340, Masked: 0.0184
+10:57:38.940 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 4: Val Loss: 0.0346
+10:57:47.581 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 5: Train Loss: 0.0492, Future: 0.0321, Masked: 0.0171
+10:57:48.602 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 5: Val Loss: 0.0332
+10:57:57.256 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 6: Train Loss: 0.0471, Future: 0.0310, Masked: 0.0161
+10:57:58.260 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 6: Val Loss: 0.0318
+10:58:06.943 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 7: Train Loss: 0.0452, Future: 0.0299, Masked: 0.0153
+10:58:07.948 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 7: Val Loss: 0.0307
+10:58:16.596 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 8: Train Loss: 0.0441, Future: 0.0292, Masked: 0.0148
+10:58:17.607 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 8: Val Loss: 0.0299
+10:58:26.253 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 9: Train Loss: 0.0427, Future: 0.0284, Masked: 0.0142
+10:58:27.281 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 9: Val Loss: 0.0291
+10:58:35.911 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 10: Train Loss: 0.0414, Future: 0.0277, Masked: 0.0137
+10:58:36.960 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 10: Val Loss: 0.0285
+10:58:45.607 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 11: Train Loss: 0.0408, Future: 0.0274, Masked: 0.0135
+10:58:46.639 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 11: Val Loss: 0.0282
+10:58:55.299 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 12: Train Loss: 0.0399, Future: 0.0269, Masked: 0.0131
+10:58:56.322 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 12: Val Loss: 0.0278
+10:59:04.971 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 13: Train Loss: 0.0391, Future: 0.0263, Masked: 0.0128
+10:59:05.984 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 13: Val Loss: 0.0275
+10:59:14.616 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 14: Train Loss: 0.0383, Future: 0.0259, Masked: 0.0125
+10:59:15.662 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 14: Val Loss: 0.0272
+10:59:24.288 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 15: Train Loss: 0.0375, Future: 0.0253, Masked: 0.0122
+10:59:25.335 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 15: Val Loss: 0.0271
+10:59:33.987 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 16: Train Loss: 0.0373, Future: 0.0252, Masked: 0.0120
+10:59:35.031 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 16: Val Loss: 0.0270
+10:59:43.674 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 17: Train Loss: 0.0368, Future: 0.0250, Masked: 0.0119
+10:59:44.693 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 17: Val Loss: 0.0267
+10:59:53.337 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 18: Train Loss: 0.0360, Future: 0.0245, Masked: 0.0116
+10:59:54.369 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 18: Val Loss: 0.0268
+11:00:03.031 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 19: Train Loss: 0.0355, Future: 0.0241, Masked: 0.0113
+11:00:04.066 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 19: Val Loss: 0.0266
+11:00:12.724 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 20: Train Loss: 0.0351, Future: 0.0239, Masked: 0.0112
+11:00:13.754 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 20: Val Loss: 0.0265
+11:00:22.383 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 21: Train Loss: 0.0345, Future: 0.0235, Masked: 0.0110
+11:00:23.436 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 21: Val Loss: 0.0264
+11:00:32.085 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 22: Train Loss: 0.0341, Future: 0.0232, Masked: 0.0109
+11:00:33.133 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 22: Val Loss: 0.0263
+11:00:41.783 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 23: Train Loss: 0.0338, Future: 0.0231, Masked: 0.0107
+11:00:42.810 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 23: Val Loss: 0.0263
+11:00:51.483 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 24: Train Loss: 0.0331, Future: 0.0227, Masked: 0.0105
+11:00:52.492 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 24: Val Loss: 0.0263
+11:01:01.153 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 25: Train Loss: 0.0328, Future: 0.0225, Masked: 0.0104
+11:01:02.167 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 25: Val Loss: 0.0263
+11:01:10.833 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 26: Train Loss: 0.0326, Future: 0.0224, Masked: 0.0102
+11:01:11.852 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 26: Val Loss: 0.0262
+11:01:20.498 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 27: Train Loss: 0.0320, Future: 0.0219, Masked: 0.0101
+11:01:21.542 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 27: Val Loss: 0.0262
+11:01:30.194 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 28: Train Loss: 0.0318, Future: 0.0218, Masked: 0.0100
+11:01:31.227 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 28: Val Loss: 0.0261
+11:01:39.894 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 29: Train Loss: 0.0315, Future: 0.0217, Masked: 0.0098
+11:01:40.903 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 29: Val Loss: 0.0263
+11:01:49.586 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 30: Train Loss: 0.0314, Future: 0.0215, Masked: 0.0098
+11:01:50.585 | INFO    (1075911, src.train.train_causalwm_from_crcd_slot) | Epoch 30: Val Loss: 0.0261
