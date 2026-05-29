@@ -6,7 +6,14 @@ import numpy as np
 import tempfile
 import os
 import cv2
-from torchcodec.decoders import VideoDecoder
+# Aurora: torchcodec needs FFmpeg 5+ (libavutil.so.56) which isn't on the
+# Aurora frameworks module. The extractor we run here only uses the videosaur
+# module imports — never instantiates the WebDataset pipeline — so make this
+# optional. The OpenCV fallback below kicks in if VideoDecoder is None.
+try:
+    from torchcodec.decoders import VideoDecoder
+except Exception:
+    VideoDecoder = None
 
 import webdataset as wds
 

@@ -32,51 +32,123 @@ import importlib
 import pickle
 from tqdm import tqdm
 import glob
-import torchvision.transforms.v2 as transforms
 import traceback
 
 import numpy as np
 import torch
 from torch.utils.data._utils.collate import default_collate
-from torchcodec.decoders import VideoDecoder
-from nerv.utils import dump_obj, mkdir_or_exist
 
-from src.third_party.slotformer.base_slots.datasets import build_dataset, build_clevrer_dataset
+# torchvision.transforms.v2 isn't shipped in the Aurora frameworks torchvision
+# build (only the v1 API is present); the v1 ops used here (Compose,
+# ConvertImageDtype, Resize, Normalize) behave identically.
+try:
+    import torchvision.transforms.v2 as transforms  # noqa: F401
+except (ImportError, AttributeError):
+    import torchvision.transforms as transforms
+
+# torchcodec isn't built for XPU yet on Aurora; fall back to pyav.
+try:
+    from torchcodec.decoders import VideoDecoder as _TorchcodecVD
+    _HAVE_TORCHCODEC = True
+except Exception:
+    _HAVE_TORCHCODEC = False
+    import av as _av
+
+# nerv lives in src/third_party but only `dump_obj` / `mkdir_or_exist` are used
+# here, and both are trivial. Avoid the dep so we don't need the pytorch-
+# lightning shim just to run extraction.
+def dump_obj(obj, path):
+    import pickle as _pkl
+    with open(path, "wb") as _f:
+        _pkl.dump(obj, _f)
+
+def mkdir_or_exist(p):
+    import os as _os
+    _os.makedirs(p, exist_ok=True)
+
+# build_dataset / build_clevrer_dataset are imported by the original Polaris
+# script but never actually called — the extractor uses glob.glob() against
+# <data_root>/<dataset>_{train,val,test}/videos/*.mp4. Skip the import to avoid
+# the nerv.utils dependency chain (datasets/__init__.py -> nerv).
+try:
+    from src.third_party.slotformer.base_slots.datasets import build_dataset, build_clevrer_dataset  # noqa: F401
+except Exception:
+    build_dataset = build_clevrer_dataset = None  # unused — kept for parity
+
 from src.third_party.videosaur.videosaur import configuration, models
 # ImageNet stats
 IMAGENET_MEAN = [0.485, 0.456, 0.406]
 IMAGENET_STD  = [0.229, 0.224, 0.225]
 
-def read_video(video_path, num_frameskip, start_idx=0, return_idx=False, device='cuda'):
-    '''
-    Docstring for read_video
-    input: video file path
-    output: video frames for a whole video with a given frameskip
-    '''
-    video = VideoDecoder(video_path)
-    # sample indices to include the last frame (avoid using -1 which excludes it)
-    indices = np.arange(len(video))[start_idx::num_frameskip]
-    frames = video[start_idx::num_frameskip].to(device)
+
+def _default_device():
+    """Aurora (XPU) / Polaris (CUDA) / CPU device resolution."""
+    if hasattr(torch, "xpu") and torch.xpu.is_available():
+        return "xpu"
+    if torch.cuda.is_available():
+        return "cuda"
+    return "cpu"
+
+
+def _empty_cache(device):
+    """torch.{cuda,xpu}.empty_cache() if the matching accelerator is available."""
+    if device.startswith("xpu") and hasattr(torch, "xpu") and torch.xpu.is_available():
+        if hasattr(torch.xpu, "empty_cache"):
+            torch.xpu.empty_cache()
+    elif device.startswith("cuda") and torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
+def _decode_pyav(video_path, start_idx, num_frameskip):
+    """pyav fallback when torchcodec isn't available. Returns uint8 [T,C,H,W]."""
+    container = _av.open(video_path)
+    stream = container.streams.video[0]
+    # Decode all frames first; CRCD clips are ~1 min @ 30fps = ~1800 frames,
+    # which fits comfortably in RAM (~3-4 GB uint8 RGB at 196x196 final size).
+    frames = []
+    for frame in container.decode(stream):
+        img = frame.to_ndarray(format="rgb24")  # [H, W, 3] uint8
+        frames.append(img)
+    container.close()
+    arr = np.stack(frames, axis=0)  # [T, H, W, 3]
+    arr = arr.transpose(0, 3, 1, 2)  # [T, 3, H, W]
+    arr = arr[start_idx::num_frameskip]
+    return torch.from_numpy(np.ascontiguousarray(arr))
+
+
+def read_video(video_path, num_frameskip, start_idx=0, return_idx=False, device=None):
+    """Decode a video to a uint8 [T,C,H,W] tensor on `device`.
+
+    Uses torchcodec when available (CUDA), pyav as a portable fallback (XPU).
+    """
+    device = device or _default_device()
+    if _HAVE_TORCHCODEC:
+        video = _TorchcodecVD(video_path)
+        indices = np.arange(len(video))[start_idx::num_frameskip]
+        frames = video[start_idx::num_frameskip].to(device)
+    else:
+        frames = _decode_pyav(video_path, start_idx, num_frameskip).to(device)
+        indices = np.arange(frames.shape[0])
     if return_idx:
         return frames, indices
-    else:
-        return frames
+    return frames
 
 @torch.no_grad()
-def extract_video_slots_videosaur(model, dataset, chunk_len=None, num_frameskip=1, device='cuda'):
+def extract_video_slots_videosaur(model, dataset, chunk_len=None, num_frameskip=1, device=None):
     """Extract slots for each video in `dataset`.
 
     Args:
         model: videosaur ObjectCentricModel, already loaded and eval().
         dataset: CLEVRERDataset or similar with `get_video(i)` returning dict{'video': Tensor[T,C,H,W]}.
         chunk_len: int or None. If None, process the entire video at once; else split into non-overlapping chunks.
-        device: 'cuda' or 'cpu'.
+        device: target accelerator string. None auto-picks xpu/cuda/cpu.
 
     Returns:
         all_slots: list of np arrays, each with shape [T, n_slots, slot_dim].
     """
+    device = device or _default_device()
     model.eval()
-    torch.cuda.empty_cache()
+    _empty_cache(device)
 
     all_slots = []
 
@@ -135,9 +207,16 @@ def process_videosaur(model, params, args):
     chunk_len = None  # getattr(params, 'input_frames', None)
 
     # gather file lists
-    train_set = glob.glob(os.path.join(args.data_root, f"{args.dataset}_train/videos/*.mp4"))
-    val_set = glob.glob(os.path.join(args.data_root, f"{args.dataset}_val/videos/*.mp4"))
-    test_set = glob.glob(os.path.join(args.data_root, f"{args.dataset}_test/videos/*.mp4")) 
+    train_set = sorted(glob.glob(os.path.join(args.data_root, f"{args.dataset}_train/videos/*.mp4")))
+    val_set = sorted(glob.glob(os.path.join(args.data_root, f"{args.dataset}_val/videos/*.mp4")))
+    test_set = sorted(glob.glob(os.path.join(args.data_root, f"{args.dataset}_test/videos/*.mp4")))
+
+    if getattr(args, "limit", None):
+        train_set = train_set[: args.limit]
+        val_set = val_set[: args.limit]
+        test_set = test_set[: args.limit]
+        print(f"[extract] --limit={args.limit}: train={len(train_set)} val={len(val_set)} test={len(test_set)}", flush=True)
+
     # also extract test_set for CLEVRER
     test_slots = None
     if len(test_set) > 0:
@@ -220,7 +299,9 @@ def main():
     ckpt = torch.load(args.weight, map_location='cpu')
     # load state-dict
     model.load_state_dict(ckpt['state_dict'])
-    model = model.eval().cuda()
+    device = _default_device()
+    model = model.eval().to(device)
+    print(f"[extract_videosaur] model on {device}", flush=True)
 
     # Append checkpoint basename to save_path
     ckpt_name = os.path.splitext(os.path.basename(args.weight))[0]

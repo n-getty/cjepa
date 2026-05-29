@@ -18,6 +18,8 @@ from tqdm import tqdm
 import wandb
 from src.cjepa_predictor import MaskedSlotPredictor
 
+from src.utils.distributed import _get_pmi_env, destroy_distributed, init_distributed
+
 import pickle as pkl
 import numpy as np
 
@@ -30,22 +32,27 @@ TARGET_LEN = 160
 
 
 def setup_distributed():
-    """Setup distributed training if available."""
-    if "RANK" in os.environ and "WORLD_SIZE" in os.environ:
-        rank = int(os.environ["RANK"])
-        world_size = int(os.environ["WORLD_SIZE"])
-        local_rank = int(os.environ["LOCAL_RANK"])
-        dist.init_process_group(backend="nccl", rank=rank, world_size=world_size)
-        torch.cuda.set_device(local_rank)
-        return True, rank, world_size, local_rank
-    else:
-        return False, 0, 1, 0
+    """Init dist via the shared helper (handles torchrun, PMI/PALS, SLURM, XPU/CUDA backend).
+
+    See src.train.train_causalwm_from_clevrer_slot.setup_distributed for the
+    full contract; device_index is 0 on Aurora/Polaris under PMI, local_rank
+    under torchrun.
+    """
+    world_size, rank = init_distributed()
+    is_ddp = world_size > 1
+    local_rank_env = os.environ.get("LOCAL_RANK") or _get_pmi_env("LOCAL_RANK")
+    local_rank = int(local_rank_env) if local_rank_env is not None else 0
+    device_index = 0
+    if hasattr(torch, "xpu") and torch.xpu.is_available():
+        device_index = 0
+    elif torch.cuda.is_available():
+        device_index = 0 if torch.cuda.device_count() == 1 else local_rank
+        torch.cuda.set_device(device_index)
+    return is_ddp, rank, world_size, local_rank, device_index
 
 
 def cleanup_distributed():
-    """Cleanup distributed training."""
-    if dist.is_initialized():
-        dist.destroy_process_group()
+    destroy_distributed()
 
 
 def is_main_process(rank):
@@ -400,13 +407,18 @@ def rollout_video_slots(predictor, pre_slots, cfg, device, batch_size=None):
 # ============================================================================
 # Main Entry Point
 # ============================================================================
-@hydra.main(version_base=None, config_path="../../configs", config_name="config_train_causal_phyre_slot")
-def run(cfg):
-    """Run training of predictor"""
+def _run_impl(cfg):
+    """Hydra-independent body so the multinode launcher can call it directly
+    with a preloaded OmegaConf cfg."""
 
     # Setup distributed training
-    is_ddp, rank, world_size, local_rank = setup_distributed()
-    device = torch.device(f"cuda:{local_rank}" if torch.cuda.is_available() else "cpu")
+    is_ddp, rank, world_size, local_rank, device_index = setup_distributed()
+    if hasattr(torch, "xpu") and torch.xpu.is_available():
+        device = torch.device(f"xpu:{device_index}")
+    elif torch.cuda.is_available():
+        device = torch.device(f"cuda:{device_index}")
+    else:
+        device = torch.device("cpu")
 
     if is_main_process(rank):
         logging.info(f"DDP: {is_ddp}, Rank: {rank}, World Size: {world_size}, Device: {device}")
@@ -426,10 +438,10 @@ def run(cfg):
     # Build model
     predictor = get_world_model(cfg).to(device)
 
-    # Wrap with DDP if needed
+    # Wrap with DDP. device_ids = per-rank visible device index (0 under PMI).
     if is_ddp:
         predictor = torch.nn.parallel.DistributedDataParallel(
-            predictor, device_ids=[local_rank], output_device=local_rank
+            predictor, device_ids=[device_index], output_device=device_index
         )
 
     # Setup optimizer
@@ -442,7 +454,7 @@ def run(cfg):
         if checkpoint_path is None:
             raise ValueError("rollout_checkpoint must be specified for rollout_only mode.")
 
-        map_location = {'cuda:%d' % 0: 'cuda:%d' % local_rank} if torch.cuda.is_available() else 'cpu'
+        map_location = str(device) if device.type != "cpu" else "cpu"
         state_dict = torch.load(checkpoint_path, map_location=map_location)
         predictor.module.load_state_dict(state_dict) if is_ddp else predictor.load_state_dict(state_dict)
 
@@ -619,6 +631,11 @@ def run(cfg):
         wandb.finish()
 
     cleanup_distributed()
+
+
+@hydra.main(version_base=None, config_path="../../configs", config_name="config_train_causal_phyre_slot")
+def run(cfg):
+    _run_impl(cfg)
 
 
 if __name__ == "__main__":

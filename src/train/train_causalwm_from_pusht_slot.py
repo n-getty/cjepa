@@ -428,9 +428,11 @@ class ModelObjectCallBack(Callback):
 # ============================================================================
 # Main Entry Point
 # ============================================================================
-@hydra.main(version_base=None, config_path="../../configs", config_name="config_train_causal_pusht_slot")
-def run(cfg):
-    """Run training of predictor using pre-extracted slot representations."""
+def _run_impl(cfg):
+    """Hydra-independent body so the multinode launcher can call it directly
+    with a preloaded OmegaConf cfg. The PushT trainer is PyTorch-Lightning-
+    based (pl.Trainer + spt.Manager), so DDP is handled by Lightning's strategy
+    rather than the manual setup_distributed() used by clevrer/phyre."""
     
     # Setup cache directory
     cache_dir = Path(swm.data.utils.get_cache_dir() if cfg.cache_dir is None else cfg.cache_dir)
@@ -474,6 +476,11 @@ def run(cfg):
         seed=cfg.seed,
     )
     manager()
+
+
+@hydra.main(version_base=None, config_path="../../configs", config_name="config_train_causal_pusht_slot")
+def run(cfg):
+    _run_impl(cfg)
 
 
 if __name__ == "__main__":

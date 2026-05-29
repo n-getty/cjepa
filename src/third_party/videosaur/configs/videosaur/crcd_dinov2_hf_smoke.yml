@@ -1,0 +1,177 @@
+# 50-step videosaur smoke for 1-node vs 2-node parity/scaling validation.
+# Mirrors crcd_dinov2_hf.yml but: max_steps=50, val_check_interval=25,
+# tiny val_size, lower num_workers (fits within reshard's 28 train / 7 val
+# shards / 2 nodes / 4 workers).
+experiment_group: videosaur_surgery_smoke
+experiment_name: crcd_dinov2_smoke
+
+globals:
+  NUM_SLOTS: 6
+  SLOT_DIM: 128
+  DINO_MODEL: vit_small_patch14_dinov2.lvd142m
+  FEAT_DIM: 384
+  NUM_PATCHES: 196
+  NUM_GPUS: 1
+  BATCH_SIZE_PER_GPU: 32
+  TOTAL_BATCH_SIZE: "${mul: ${.NUM_GPUS}, ${.BATCH_SIZE_PER_GPU}}"
+  BASE_LR: 0.0001
+  SIM_WEIGHT: 0.3
+  SIM_TEMP: 0.15
+
+wandb:
+  enable: false
+
+trainer:
+  # Aurora: app.run_videosaur_aurora registers an XPU accelerator before pl
+  # construction; PL 2.6.5 has no built-in xpu. Use "gpu" on CUDA hosts.
+  accelerator: xpu
+  devices: 12
+  # bf16-mixed: routed through app.pl_xpu.MixedPrecisionXPU which pins
+  # torch.autocast(device="xpu"). PL's stock plugin would warn and disable.
+  precision: bf16-mixed
+  max_steps: 20
+  log_every_n_steps: 5
+  val_check_interval: 100
+  gradient_clip_val: 0.05
+  # Aurora optimization: app.pl_xpu.DDPStrategyXPU defaults static_graph=True,
+  # which subsumes find_unused_parameters=True for the steady-state case (DINOv2
+  # frozen for the entire run = unused-param set is stable after iter 0). Use
+  # plain "ddp" so static_graph stays on; find_unused_parameters=True would be
+  # rejected as incompatible.
+  strategy: ddp
+
+checkpoint_every_n_steps: 50
+
+optimizer:
+  name: Adam
+  lr: "${eval_dummy: 'a / 32 * b', ${globals.TOTAL_BATCH_SIZE}, ${globals.BASE_LR}}"
+  lr_scheduler:
+    name: exp_decay_with_warmup
+    warmup_steps: 10
+    decay_steps: ${trainer.max_steps}
+
+model:
+  input_type: video
+  visualize: false
+
+  losses:
+    loss_featrec:
+      name: MSELoss
+      pred_dims:
+        - 0
+        - ${globals.FEAT_DIM}
+    loss_timesim:
+      name: CrossEntropyLoss
+      target_key: encoder.vit_block_keys12
+      remove_last_n_frames: 1
+      pred_dims:
+        - ${globals.FEAT_DIM}
+        - "${add: ${globals.FEAT_DIM}, ${globals.NUM_PATCHES}}"
+      target_transform:
+        name: utils.FeatureTimeSimilarity
+        softmax: true
+        temperature: ${globals.SIM_TEMP}
+        threshold: 0.0
+  loss_weights:
+    loss_timesim: ${globals.SIM_WEIGHT}
+    loss_featrec: 1.0
+
+  initializer:
+    name: RandomInit
+    n_slots: ${globals.NUM_SLOTS}
+    dim: ${globals.SLOT_DIM}
+
+  encoder:
+    backbone:
+      name: TimmExtractor
+      model: ${globals.DINO_MODEL}
+      features:
+      - vit_block12
+      - vit_block_keys12
+      frozen: true
+      pretrained: true
+    output_transform:
+      name: networks.two_layer_mlp
+      inp_dim: ${globals.FEAT_DIM}
+      outp_dim: ${globals.SLOT_DIM}
+      hidden_dim: "${mul: ${globals.FEAT_DIM}, 2}"
+      layer_norm: true
+
+  grouper:
+    name: SlotAttention
+    inp_dim: ${globals.SLOT_DIM}
+    slot_dim: ${globals.SLOT_DIM}
+    n_iters: 2
+    use_mlp: false
+
+  latent_processor:
+    first_step_corrector_args:
+      n_iters: 3
+
+  decoder:
+    name: SlotMixerDecoder
+    inp_dim: ${globals.SLOT_DIM}
+    embed_dim: ${globals.SLOT_DIM}
+    outp_dim: "${add: ${globals.FEAT_DIM}, ${globals.NUM_PATCHES}}"
+    n_patches: ${globals.NUM_PATCHES}
+    allocator:
+      name: TransformerEncoder
+      dim: ${globals.SLOT_DIM}
+      memory_dim: ${globals.SLOT_DIM}
+      n_blocks: 3
+      n_heads: 4
+    renderer:
+      name: MLP
+      inp_dim: ${globals.SLOT_DIM}
+      outp_dim: 1024
+      hidden_dims: [1024, 1024]
+      final_activation: true
+    renderer_dim: 1024
+    use_layer_norms: true
+    pos_embed_mode: add
+
+  predictor:
+    name: networks.TransformerEncoder
+    dim: ${globals.SLOT_DIM}
+    n_blocks: 1
+    n_heads: 4
+
+val_metrics: null
+
+dataset:
+  # Aurora-resharded layout: dataset/crcd/reshard_aurora.py produced
+  # 28 train / 41 val shards from the single 207-sample tar on flare.
+  train_shards: "/lus/flare/projects/AuroraGPT/ngetty/data/webdataset/CRCD_split/train/CRCD/CRCD-{000000..000027}.tar"
+  val_shards: "/lus/flare/projects/AuroraGPT/ngetty/data/webdataset/CRCD_split/val/CRCD/CRCD-{000000..000040}.tar"
+  batch_size: ${globals.BATCH_SIZE_PER_GPU}
+  val_batch_size: ${globals.BATCH_SIZE_PER_GPU}
+  val_size: 8
+  # _check_workers_and_shards requires num_workers <= shards//world_size.
+  # 1N x 12 tiles: 28 train // 12 = 2, 41 val // 12 = 3.
+  # 2N x 12 tiles: 28 train // 24 = 1, 41 val // 24 = 1.  Reshard for higher scale.
+  num_workers: 2
+  num_val_workers: 2
+  train_pipeline:
+    chunk_size: 6
+    num_frameskip: 2
+    keys: [video]
+    sample_one_chunk_per_video: true
+    # Bound shuffle buffer to a handful of videos so warm-up is quick (full
+    # CRCD 1-min videos are ~5 GB decoded; the default 100 takes forever to
+    # fill even with the chunk-copy fix).
+    shuffle_size: 8
+    transforms:
+      name: clevrer_train
+      type: video
+      input_size: 196
+      h_flip_prob: 0.5
+  val_pipeline:
+    use_chunks: true
+    chunk_size: 10
+    num_frameskip: 2
+    keys: [video]
+    transforms:
+      name: clevrer_val
+      type: video
+      input_size: 196
+      use_segmentations: false

@@ -1,4 +1,12 @@
 
+# cjepa Aurora port: generated run artifacts (PBS scripts, ckpts, log_r*.csv,
+# nodefiles, env files) live in runs/. Topology-rewritten configs go to
+# .runtime_configs/. Optim-sweep configs go to .variant_configs/. None of these
+# are source — regenerate from configs/ + scripts/ + experiments/.
+runs/
+.runtime_configs/
+.variant_configs/
+
 # cjepa
 eval_results/**
 *key.*

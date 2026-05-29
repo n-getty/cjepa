@@ -1,0 +1,71 @@
+# Multinode smoke: 2 epochs on the existing step=3000 slot pkl. Used by
+# run_polaris_multinode.sh to compare 1-node vs 2-node iter-time and verify
+# DDP behavior end-to-end. The wrapper does NOT propagate Hydra overrides,
+# so the embedding_dir is baked in here.
+defaults:
+  - _self_
+  - override hydra/hydra_logging: disabled
+  - override hydra/job_logging: disabled
+
+hydra:
+  output_subdir: null
+
+wandb:
+  enable: false
+  project: cjepa_surgery
+
+
+dataset_name: crcd
+# OmegaConf reads this literally; no Hydra-CLI escape needed.
+embedding_dir: "/lus/flare/projects/AuroraGPT/ngetty/data/crcd_videosaur_slots_step=3000.pkl"
+cache_dir: /lus/flare/projects/ModCon/ngetty/cjepa/runs/_smoke_multinode
+
+
+output_model_name: crcd_cjepa_smoke
+training_type: video
+trainer:
+  max_epochs: 2
+  strategy: ddp
+  devices: auto
+  accelerator: gpu
+  precision: 16-mixed
+  log_every_n_steps: 1
+
+batch_size: 256
+num_workers: 8
+
+seed: 42
+
+image_size: 224
+patch_size: 16
+
+n_steps: ${eval:'${dinowm.num_preds} + ${dinowm.history_size}'}
+frameskip: 2
+
+dinowm:
+  history_size: 6
+  num_preds: 6
+  proprio_dim: 4
+  proprio_embed_dim: 10
+  action_dim: 2
+  action_embed_dim: 10
+
+num_masked_slots: 2
+
+predictor:
+  depth: 6
+  heads: 16
+  mlp_dim: 2048
+  dim_head: 64
+  dropout: 0.1
+  emb_dropout: 0.0
+
+videosaur:
+  NUM_SLOTS: 6
+  SLOT_DIM: 128
+
+predictor_lr: 5e-4
+proprio_encoder_lr: 5e-4
+action_encoder_lr: 5e-4
+
+dump_object: true
